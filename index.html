@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Crypto Bill Split - Restaurant Bill Splitter with Crypto Payments</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); min-height: 100vh; padding: 20px; }
+    .container { max-width: 600px; margin: 0 auto; background: white; border-radius: 16px; box-shadow: 0 20px 60px rgba(0,0,0,0.3); padding: 30px; }
+    h1 { font-size: 2em; margin-bottom: 8px; color: #333; }
+    .subtitle { color: #666; margin-bottom: 30px; font-size: 0.95em; }
+    .input-group { margin-bottom: 20px; }
+    label { display: block; font-weight: 600; margin-bottom: 6px; color: #333; font-size: 0.9em; }
+    input, select { width: 100%; padding: 12px; font-size: 16px; border: 2px solid #e0e0e0; border-radius: 8px; transition: border 0.2s; }
+    input:focus, select:focus { outline: none; border-color: #667eea; }
+    .split-section { background: #f8f9fa; padding: 20px; border-radius: 12px; margin: 20px 0; }
+    .person { display: flex; gap: 10px; margin-bottom: 10px; align-items: center; }
+    .person input { flex: 1; }
+    .person button { padding: 10px 15px; background: #dc3545; color: white; border: none; border-radius: 6px; cursor: pointer; font-size: 14px; }
+    .person button:hover { background: #c82333; }
+    button { background: #667eea; color: white; border: none; padding: 14px 24px; font-size: 16px; font-weight: 600; border-radius: 8px; cursor: pointer; width: 100%; margin: 10px 0; }
+    button:hover { background: #5568d3; }
+    button.secondary { background: #6c757d; }
+    button.secondary:hover { background: #5a6268; }
+    .results { background: #f8f9fa; padding: 20px; border-radius: 12px; margin-top: 20px; display: none; }
+    .results.show { display: block; }
+    .result-item { background: white; padding: 15px; border-radius: 8px; margin-bottom: 12px; border-left: 4px solid #667eea; }
+    .result-name { font-weight: 600; font-size: 1.1em; color: #333; margin-bottom: 8px; }
+    .result-amount { font-size: 1.3em; color: #667eea; font-weight: 700; margin: 5px 0; }
+    .result-crypto { font-size: 0.9em; color: #666; margin-top: 5px; }
+    .crypto-option { display: inline-block; background: #e9ecef; padding: 4px 10px; border-radius: 4px; margin: 2px; font-size: 0.85em; }
+    .loading { text-align: center; color: #666; padding: 20px; }
+    .error { background: #f8d7da; color: #721c24; padding: 12px; border-radius: 8px; margin: 10px 0; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>💰 Crypto Bill Split</h1>
+    <p class="subtitle">Split restaurant bills and calculate crypto payments</p>
+    
+    <div class="input-group">
+      <label for="totalBill">Total Bill Amount ($)</label>
+      <input type="number" id="totalBill" placeholder="150.00" step="0.01" min="0">
+    </div>
+    
+    <div class="input-group">
+      <label for="tipPercent">Tip Percentage (%)</label>
+      <select id="tipPercent">
+        <option value="0">No Tip</option>
+        <option value="15">15%</option>
+        <option value="18">18%</option>
+        <option value="20" selected>20%</option>
+        <option value="25">25%</option>
+      </select>
+    </div>
+    
+    <div class="split-section">
+      <label>People Splitting the Bill</label>
+      <div id="peopleList">
+        <div class="person">
+          <input type="text" placeholder="Person 1" value="Person 1">
+          <button onclick="removePerson(this)" style="display:none;">Remove</button>
+        </div>
+      </div>
+      <button class="secondary" onclick="addPerson()">+ Add Person</button>
+    </div>
+    
+    <div class="input-group">
+      <label for="cryptoCurrency">Crypto Currency</label>
+      <select id="cryptoCurrency">
+        <option value="ethereum">Ethereum (ETH)</option>
+        <option value="bitcoin">Bitcoin (BTC)</option>
+        <option value="usd-coin">USD Coin (USDC)</option>
+        <option value="matic-network">Polygon (MATIC)</option>
+        <option value="binancecoin">BNB</option>
+      </select>
+    </div>
+    
+    <button onclick="calculateSplit()">Calculate Split</button>
+    
+    <div id="results" class="results"></div>
+  </div>
+
+  <script>
+    let personCount = 1;
+    
+    function addPerson() {
+      personCount++;
+      const peopleList = document.getElementById('peopleList');
+      const personDiv = document.createElement('div');
+      personDiv.className = 'person';
+      personDiv.innerHTML = `
+        <input type="text" placeholder="Person ${personCount}" value="Person ${personCount}">
+        <button onclick="removePerson(this)">Remove</button>
+      `;
+      peopleList.appendChild(personDiv);
+      updateRemoveButtons();
+    }
+    
+    function removePerson(button) {
+      button.parentElement.remove();
+      updateRemoveButtons();
+    }
+    
+    function updateRemoveButtons() {
+      const people = document.querySelectorAll('.person');
+      people.forEach((person, index) => {
+        const removeBtn = person.querySelector('button');
+        if (people.length === 1) {
+          removeBtn.style.display = 'none';
+        } else {
+          removeBtn.style.display = 'block';
+        }
+      });
+    }
+    
+    async function getCryptoPrice(cryptoId) {
+      try {
+        const response = await fetch(`https://api.coingecko.com/api/v3/simple/price?ids=${cryptoId}&vs_currencies=usd`);
+        const data = await response.json();
+        return data[cryptoId].usd;
+      } catch (error) {
+        console.error('Error fetching crypto price:', error);
+        return null;
+      }
+    }
+    
+    async function calculateSplit() {
+      const totalBill = parseFloat(document.getElementById('totalBill').value);
+      const tipPercent = parseFloat(document.getElementById('tipPercent').value);
+      const cryptoCurrency = document.getElementById('cryptoCurrency').value;
+      const cryptoName = document.getElementById('cryptoCurrency').selectedOptions[0].text.split(' ')[0];
+      const cryptoSymbol = document.getElementById('cryptoCurrency').selectedOptions[0].text.match(/\(([^)]+)\)/)[1];
+      
+      if (!totalBill || totalBill <= 0) {
+        alert('Please enter a valid bill amount');
+        return;
+      }
+      
+      const people = Array.from(document.querySelectorAll('.person input')).map(input => input.value.trim()).filter(name => name);
+      
+      if (people.length === 0) {
+        alert('Please add at least one person');
+        return;
+      }
+      
+      const resultsDiv = document.getElementById('results');
+      resultsDiv.innerHTML = '<div class="loading">Fetching crypto prices...</div>';
+      resultsDiv.classList.add('show');
+      
+      const tipAmount = totalBill * (tipPercent / 100);
+      const totalWithTip = totalBill + tipAmount;
+      const perPersonUSD = totalWithTip / people.length;
+      
+      const cryptoPrice = await getCryptoPrice(cryptoCurrency);
+      
+      if (!cryptoPrice) {
+        resultsDiv.innerHTML = '<div class="error">Failed to fetch crypto prices. Please try again.</div>';
+        return;
+      }
+      
+      const perPersonCrypto = perPersonUSD / cryptoPrice;
+      
+      let html = `
+        <div style="text-align: center; margin-bottom: 20px; padding-bottom: 15px; border-bottom: 2px solid #dee2e6;">
+          <div style="font-size: 0.9em; color: #666;">Total Bill: $${totalBill.toFixed(2)}</div>
+          <div style="font-size: 0.9em; color: #666;">Tip (${tipPercent}%): $${tipAmount.toFixed(2)}</div>
+          <div style="font-size: 1.1em; font-weight: 600; color: #333; margin-top: 5px;">Total with Tip: $${totalWithTip.toFixed(2)}</div>
+          <div style="font-size: 0.85em; color: #666; margin-top: 10px;">1 ${cryptoSymbol} = $${cryptoPrice.toLocaleString('en-US', {minimumFractionDigits: 2, maximumFractionDigits: 2})}</div>
+        </div>
+      `;
+      
+      people.forEach(person => {
+        html += `
+          <div class="result-item">
+            <div class="result-name">${person}</div>
+            <div class="result-amount">$${perPersonUSD.toFixed(2)}</div>
+            <div class="result-crypto">
+              <div style="margin-top: 8px;">
+                <strong>${perPersonCrypto.toFixed(6)} ${cryptoSymbol}</strong>
+              </div>
+            </div>
+          </div>
+        `;
+      });
+      
+      resultsDiv.innerHTML = html;
+    }
+  </script>
+</body>
+</html>
