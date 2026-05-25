@@ -17,3 +17,4 @@ Casos de uso incluyen cenas grupales, eventos de networking crypto, comidas de e
 La herramienta es de código abierto bajo licencia CC0, permitiendo uso libre, modificación, y redistribución sin restricciones. Contribuciones bienvenidas para agregar más criptomonedas, mejorar la UI, o añadir funciones como historial de divisiones o enlaces compartibles.
 
 Perfecto para entusiastas de crypto, comunidades DAO, equipos remotos que pagan en crypto, y cualquiera que quiera simplificar divisiones de cuentas cuando paga con criptomonedas. Sin complejidad, solo matemáticas simples con tasas actualizadas.
+<!-- v2 -->
